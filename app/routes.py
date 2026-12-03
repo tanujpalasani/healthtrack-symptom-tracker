@@ -1,0 +1,39 @@
+"""HTTP endpoints. Kept thin: validate input, call the repository, return the result."""
+
+from collections.abc import Iterator
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Path, Request, status
+from sqlalchemy.orm import Session
+
+from app import repository
+from app.schemas import PATIENT_ID_PATTERN, SymptomCreate, SymptomRead
+
+router = APIRouter(prefix="/api")
+
+PatientId = Annotated[str, Path(pattern=PATIENT_ID_PATTERN, description="The patient's ID")]
+
+
+def get_session(request: Request) -> Iterator[Session]:
+    """Open a database session for one request and always close it afterwards."""
+    with request.app.state.session_factory() as session:
+        yield session
+
+
+DbSession = Annotated[Session, Depends(get_session)]
+
+
+@router.get("/health")
+def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
+@router.post(
+    "/patients/{patient_id}/symptoms",
+    status_code=status.HTTP_201_CREATED,
+    response_model=SymptomRead,
+)
+def create_symptom(patient_id: PatientId, body: SymptomCreate, session: DbSession) -> SymptomRead:
+    """Log a new symptom for a patient."""
+    log = repository.create_log(session, patient_id, body)
+    return SymptomRead.model_validate(log)

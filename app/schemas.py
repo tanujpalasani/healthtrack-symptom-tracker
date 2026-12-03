@@ -6,6 +6,9 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
+# Patient IDs: 1-64 letters, digits, hyphens or underscores (safe to put in a URL).
+PATIENT_ID_PATTERN = r"^[A-Za-z0-9_-]{1,64}$"
+
 # Small allowance so a device clock running slightly fast isn't treated as "the future".
 CLOCK_SKEW_ALLOWANCE = timedelta(minutes=5)
 
@@ -39,3 +42,15 @@ class SymptomCreate(BaseModel):
         if value > datetime.now(UTC) + CLOCK_SKEW_ALLOWANCE:
             raise ValueError("Timestamp cannot be in the future")
         return value
+
+
+class SymptomRead(BaseModel):
+    """A stored symptom log, as returned by the API."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    patient_id: str
+    description: str
+    severity: int
+    timestamp: datetime

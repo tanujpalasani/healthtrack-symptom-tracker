@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from sqlalchemy.orm import sessionmaker
 
 from app.database import Base, create_db_engine
+from app.routes import router
 
 DEFAULT_DATABASE_URL = "sqlite:///./healthtrack.db"
 
@@ -26,11 +27,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
 
     app = FastAPI(title="HealthTrack API", version="0.1.0", lifespan=lifespan)
     app.state.session_factory = sessionmaker(bind=engine, expire_on_commit=False)
-
-    @app.get("/api/health")
-    def health() -> dict[str, str]:
-        return {"status": "ok"}
-
+    app.include_router(router)
     return app
 
 
