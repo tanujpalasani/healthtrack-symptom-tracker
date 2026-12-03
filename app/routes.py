@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Path, Request, status
 from sqlalchemy.orm import Session
 
 from app import repository
-from app.schemas import PATIENT_ID_PATTERN, SymptomCreate, SymptomRead
+from app.schemas import PATIENT_ID_PATTERN, SortOrder, SymptomCreate, SymptomRead
 
 router = APIRouter(prefix="/api")
 
@@ -37,3 +37,12 @@ def create_symptom(patient_id: PatientId, body: SymptomCreate, session: DbSessio
     """Log a new symptom for a patient."""
     log = repository.create_log(session, patient_id, body)
     return SymptomRead.model_validate(log)
+
+
+@router.get("/patients/{patient_id}/symptoms", response_model=list[SymptomRead])
+def list_symptoms(
+    patient_id: PatientId, session: DbSession, order: SortOrder = SortOrder.DESC
+) -> list[SymptomRead]:
+    """Return all of a patient's logs sorted by timestamp (newest first by default)."""
+    logs = repository.list_logs(session, patient_id, order)
+    return [SymptomRead.model_validate(log) for log in logs]
