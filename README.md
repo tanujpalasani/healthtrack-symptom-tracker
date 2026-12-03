@@ -34,6 +34,7 @@ uv run uvicorn app.main:app --reload      # start the server
 
 Open <http://127.0.0.1:8000>, enter a patient ID (for example `patient-001`) and start
 logging symptoms. Interactive API docs are at <http://127.0.0.1:8000/docs>.
+If port 8000 is already in use, add `--port 8001` and open that port instead.
 
 Data is stored in `healthtrack.db` (SQLite) in the project folder. To use a different
 file, set `HEALTHTRACK_DATABASE_URL`, for example
