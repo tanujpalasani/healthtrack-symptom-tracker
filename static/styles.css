@@ -134,8 +134,9 @@ main {
   align-items: start;
 }
 
+/* Inside the grid, spacing comes from "gap", so cards drop their own margin. */
 .workspace > .card,
-.stack > .card:last-child {
+.stack > .card {
   margin-bottom: 0;
 }
 

@@ -121,9 +121,9 @@
         </section>
 
         <div class="stack">
-          <section id="trend-card" class="card" aria-labelledby="trend-heading" hidden>
+          <section id="trend-card" class="card" aria-labelledby="trend-heading">
             <h2 id="trend-heading">Severity trend</h2>
-            <div class="chart-wrap">
+            <div id="trend-chart-wrap" class="chart-wrap">
               <canvas id="trend-chart" aria-label="Line chart of symptom severity over time" role="img"></canvas>
             </div>
             <p id="trend-empty" class="empty-state" hidden></p>
@@ -160,6 +160,13 @@
 
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
+    <!-- Chart.js for the trend chart, pinned with an integrity hash. If it can't load
+         (e.g. offline), the rest of the app still works and the chart shows a notice. -->
+    <script
+      src="https://cdn.jsdelivr.net/npm/chart.js@4.6.2/dist/chart.umd.min.js"
+      integrity="sha384-wFIO1nJgUOP2XDesMi2Xqyej8+jLnzOfBrJbdvz7Pp+UI88xOiL08fKFupi2KqR0"
+      crossorigin="anonymous"
+    ></script>
     <script src="/static/app.js"></script>
   </body>
 </html>

@@ -39,6 +39,10 @@ const el = {
   occurredAt: $("occurred-at"),
   submitButton: $("submit-button"),
 
+  trendChart: $("trend-chart"),
+  trendChartWrap: $("trend-chart-wrap"),
+  trendEmpty: $("trend-empty"),
+
   historyCount: $("history-count"),
   historyPatient: $("history-patient"),
   historyStatus: $("history-status"),
@@ -58,6 +62,7 @@ const FIELDS = {
 
 let currentPatientId = null;
 let toastTimer = null;
+let trendChart = null; // the current Chart.js instance, replaced on every redraw
 
 // ---------- Talking to the API ----------
 
@@ -137,9 +142,9 @@ function friendlyMessage(field, item) {
 // ---------- Small helpers ----------
 
 function severityLevel(value) {
-  if (value <= 3) return { label: "Mild", className: "badge-mild" };
-  if (value <= 6) return { label: "Moderate", className: "badge-moderate" };
-  return { label: "Severe", className: "badge-severe" };
+  if (value <= 3) return { label: "Mild", className: "badge-mild", color: "#15803d" };
+  if (value <= 6) return { label: "Moderate", className: "badge-moderate", color: "#b45309" };
+  return { label: "Severe", className: "badge-severe", color: "#b91c1c" };
 }
 
 const dateFormatter = new Intl.DateTimeFormat(undefined, {
@@ -150,6 +155,15 @@ const dateFormatter = new Intl.DateTimeFormat(undefined, {
 function formatWhen(isoString) {
   return dateFormatter.format(new Date(isoString));
 }
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const shortDateFormatter = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" });
+const shortDateTimeFormatter = new Intl.DateTimeFormat(undefined, {
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+});
 
 /** A Date as the "YYYY-MM-DDTHH:MM" local-time string a datetime-local input uses. */
 function toLocalInputValue(date) {
@@ -217,6 +231,7 @@ function openPatient(patientId) {
   el.historyBody.replaceChildren();
   el.historyTable.hidden = true;
   el.historyCount.textContent = "";
+  showTrendMessage("Loading…");
   clearFormErrors();
 
   loadLogs();
@@ -244,6 +259,7 @@ async function loadLogs() {
         ? "Couldn't load your history. Check your connection and try again."
         : "Couldn't load your history. Please try again.";
     el.retryButton.hidden = false;
+    showTrendMessage("The trend will appear once your history loads.");
   }
 }
 
@@ -254,6 +270,7 @@ function renderLogs(logs) {
   el.historyCount.textContent = logs.length === 1 ? "1 entry" : `${logs.length} entries`;
   el.historyStatus.textContent =
     logs.length === 0 ? "No symptoms logged yet. Your entries will appear here." : "";
+  renderChart(logs);
 }
 
 function buildRow(log) {
@@ -279,6 +296,114 @@ function buildRow(log) {
 
   row.append(when, severity, description);
   return row;
+}
+
+// ---------- Severity trend chart ----------
+
+/** Draw severity over time. `logs` arrive newest first, as the table shows them. */
+function renderChart(logs) {
+  if (typeof window.Chart === "undefined") {
+    showTrendMessage("Chart unavailable — check your internet connection.");
+    return;
+  }
+  if (logs.length < 2) {
+    showTrendMessage(
+      logs.length === 0
+        ? "Your severity trend will appear here once you log symptoms."
+        : "Log at least two entries to see a trend."
+    );
+    return;
+  }
+
+  // Oldest first, so time runs left to right.
+  const points = [...logs].reverse();
+  // x is the real time (in ms), so gaps between entries are drawn to scale.
+  const times = points.map((log) => new Date(log.timestamp).getTime());
+  const span = times.at(-1) - times[0];
+  const spansSeveralDays = span > 2 * DAY_MS;
+  // A little room either side, so edge points aren't clipped and entries logged at
+  // the same moment don't stretch the axis over years.
+  const padding = Math.max(span * 0.04, 30 * 60 * 1000);
+  const tickFormatter = spansSeveralDays ? shortDateFormatter : shortDateTimeFormatter;
+
+  el.trendEmpty.hidden = true;
+  el.trendChartWrap.hidden = false;
+  trendChart?.destroy();
+  trendChart = new window.Chart(el.trendChart, {
+    type: "line",
+    data: {
+      datasets: [
+        {
+          label: "Severity",
+          data: points.map((log, i) => ({ x: times[i], y: log.severity })),
+          borderColor: "#0f766e",
+          backgroundColor: "rgba(15, 118, 110, 0.10)",
+          borderWidth: 2,
+          fill: true,
+          // "monotone" curves never overshoot the real values (unlike a plain spline).
+          cubicInterpolationMode: "monotone",
+          pointRadius: 5,
+          pointHoverRadius: 7,
+          pointBackgroundColor: points.map((log) => severityLevel(log.severity).color),
+          pointBorderColor: "#ffffff",
+          pointBorderWidth: 2,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      // Hovering anywhere above a date shows that entry, not only exactly on the dot.
+      interaction: { mode: "nearest", axis: "x", intersect: false },
+      scales: {
+        y: {
+          min: 1,
+          max: 10,
+          ticks: { stepSize: 1, color: "#5d6779" },
+          grid: { color: "#eef1f5" },
+          border: { display: false },
+          title: { display: true, text: "Severity", color: "#5d6779" },
+        },
+        x: {
+          type: "linear",
+          min: times[0] - padding,
+          max: times.at(-1) + padding,
+          ticks: {
+            maxRotation: 0,
+            maxTicksLimit: 6,
+            color: "#5d6779",
+            callback: (value) => tickFormatter.format(new Date(value)),
+          },
+          grid: { display: false },
+        },
+      },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            title: (items) => formatWhen(points[items[0].dataIndex].timestamp),
+            label: (context) => {
+              const value = context.parsed.y;
+              return `Severity ${value} · ${severityLevel(value).label}`;
+            },
+            afterLabel: (context) => truncate(points[context.dataIndex].description, 80),
+          },
+        },
+      },
+    },
+  });
+}
+
+function showTrendMessage(message) {
+  trendChart?.destroy();
+  trendChart = null;
+  el.trendChartWrap.hidden = true;
+  el.trendEmpty.textContent = message;
+  el.trendEmpty.hidden = false;
+}
+
+function truncate(text, maxLength) {
+  return text.length > maxLength ? `${text.slice(0, maxLength - 1)}…` : text;
 }
 
 // ---------- Logging a symptom ----------
