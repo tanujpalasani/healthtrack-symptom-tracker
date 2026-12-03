@@ -347,6 +347,7 @@ function renderChart(logs) {
           pointBackgroundColor: points.map((log) => severityLevel(log.severity).color),
           pointBorderColor: "#ffffff",
           pointBorderWidth: 2,
+          clip: false, // don't cut dots at severity 1 or 10 in half at the chart edge
         },
       ],
     },
