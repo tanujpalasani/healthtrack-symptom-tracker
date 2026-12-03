@@ -1,0 +1,205 @@
+# HealthTrack — Patient Symptom Tracker
+
+[![CI](https://github.com/tanujpalasani/healthtrack-symptom-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/tanujpalasani/healthtrack-symptom-tracker/actions/workflows/ci.yml)
+
+A small web app where patients log their symptoms over time, review them in a table
+and see how severity changes on a chart, so they can talk to their doctor with real
+data instead of memory.
+
+![HealthTrack screenshot](docs/screenshot.png)
+
+## Features
+
+| Requirement | Where |
+|---|---|
+| Data model: patient ID, description, severity (1–10), timestamp | [`app/models.py`](app/models.py) |
+| API to submit a symptom, with validation (non-empty description, severity 1–10) | `POST /api/patients/{patient_id}/symptoms` — [`app/routes.py`](app/routes.py), rules in [`app/schemas.py`](app/schemas.py) |
+| API to get all of a patient's logs, sorted by timestamp | `GET /api/patients/{patient_id}/symptoms` — [`app/repository.py`](app/repository.py) |
+| Front end to log symptoms and view them in a table | [`static/`](static/) |
+| Front-end error handling (network failures, invalid input) with clear feedback | [`static/app.js`](static/app.js) |
+| Line chart of severity over time | [`static/app.js`](static/app.js) (Chart.js) |
+
+## Quick start
+
+**Requirements:** Python 3.12 or newer and [uv](https://docs.astral.sh/uv/)
+(install with `brew install uv`, or see the
+[uv installation guide](https://docs.astral.sh/uv/getting-started/installation/)).
+
+```bash
+git clone https://github.com/tanujpalasani/healthtrack-symptom-tracker.git
+cd healthtrack-symptom-tracker
+uv sync                                   # create .venv and install pinned dependencies
+uv run uvicorn app.main:app --reload      # start the server
+```
+
+Open <http://127.0.0.1:8000>, enter a patient ID (for example `patient-001`) and start
+logging symptoms. Interactive API docs are at <http://127.0.0.1:8000/docs>.
+
+Data is stored in `healthtrack.db` (SQLite) in the project folder. To use a different
+file, set `HEALTHTRACK_DATABASE_URL`, for example
+`HEALTHTRACK_DATABASE_URL=sqlite:///./other.db`.
+
+> The trend chart loads Chart.js from a CDN. Without an internet connection the rest of
+> the app still works and the chart shows a short notice instead.
+
+### Tests and linting
+
+```bash
+uv run pytest                 # 44 tests
+uv run ruff check .           # lint
+uv run ruff format --check .  # formatting
+```
+
+GitHub Actions runs the same three commands on Python 3.12 and 3.14 for every push.
+
+## API
+
+| Method | Path | Description | Responses |
+|---|---|---|---|
+| `POST` | `/api/patients/{patient_id}/symptoms` | Log a symptom | `201` created log · `422` invalid input |
+| `GET` | `/api/patients/{patient_id}/symptoms?order=desc` | All logs for a patient, sorted by timestamp (`desc` = newest first, default; `asc` = oldest first) | `200` list (empty if none) · `422` invalid patient ID or order |
+| `GET` | `/api/health` | Health check | `200` |
+
+### Validation rules
+
+| Field | Rule |
+|---|---|
+| `patient_id` (in the URL) | 1–64 characters: letters, digits, `-` or `_` |
+| `description` | Required. Surrounding whitespace is trimmed; must then be 1–500 characters |
+| `severity` | Required. A whole number from 1 to 10. `0`, `11`, `5.5`, `"5"` and `true` are rejected |
+| `timestamp` | Optional, ISO 8601. Defaults to now. A time without a timezone is treated as UTC. Must not be in the future |
+
+Any other field in the body is rejected, so a request can't quietly carry data the API ignores.
+
+### Examples
+
+```bash
+# Log a symptom
+curl -X POST http://127.0.0.1:8000/api/patients/patient-001/symptoms \
+  -H "Content-Type: application/json" \
+  -d '{"description": "Headache after lunch", "severity": 6, "timestamp": "2026-11-30T10:00:00+05:30"}'
+# 201 → {"id":1,"patient_id":"patient-001","description":"Headache after lunch","severity":6,"timestamp":"2026-11-30T04:30:00Z"}
+
+# Get the patient's logs, newest first
+curl http://127.0.0.1:8000/api/patients/patient-001/symptoms
+
+# Invalid input
+curl -X POST http://127.0.0.1:8000/api/patients/patient-001/symptoms \
+  -H "Content-Type: application/json" -d '{"description": "   ", "severity": 11}'
+# 422 → {"detail":[{"loc":["body","description"],"msg":"String should have at least 1 character",...},
+#                  {"loc":["body","severity"],"msg":"Input should be less than or equal to 10",...}]}
+```
+
+## Project structure
+
+```
+app/
+  main.py         Builds the FastAPI app: database setup, API routes, serves the UI
+  routes.py       HTTP endpoints — thin: validated input → repository → response
+  schemas.py      Pydantic models: request validation rules and response shape
+  repository.py   All database queries (create a log, list a patient's logs)
+  models.py       SQLAlchemy table definition + UTC datetime handling
+  database.py     Engine and declarative base
+static/
+  index.html      Page layout
+  styles.css      Styling (responsive, no framework)
+  app.js          UI logic: API calls, form validation, table, chart, error messages
+tests/            pytest suite — each test gets its own temporary database
+docs/design.md    Design notes: goals, non-goals, approaches considered
+```
+
+A request flows **routes → schemas (validation) → repository → models → SQLite**.
+Each layer has one job, so validation rules, queries and HTTP handling can each be
+changed and tested on their own.
+
+## Key decisions and trade-offs
+
+- **FastAPI + Pydantic.** Validation is declared once on the request model
+  (`SymptomCreate`) and enforced before any endpoint code runs. Bad input gets a
+  consistent `422` that names the field, which the front end uses to show the
+  message next to the right input.
+- **Strict severity.** Severity uses Pydantic's strict mode, so `"5"`, `5.5` and `true`
+  are rejected rather than silently converted. For medical data, guessing what the
+  client meant is worse than asking again.
+- **Whitespace-only descriptions are empty.** The description is trimmed before the
+  length check, so `"   "` is rejected rather than stored as a blank entry.
+- **Timestamps stored in UTC.** Clients can send any timezone offset; it is converted
+  to UTC on the way in. SQLite drops timezone information, so a small custom column
+  type (`UTCDateTime`) re-attaches UTC when reading. The browser shows times in the
+  user's local timezone.
+- **Stable sorting.** Logs are ordered by `timestamp`, then `id`, so two entries with
+  the same timestamp always come back in the same order. An index on
+  `(patient_id, timestamp)` keeps that query fast as data grows.
+- **Patient ID in the URL.** Logs belong to a patient, so the patient is part of the
+  resource path (`/patients/{id}/symptoms`), and extra body fields are forbidden so
+  the body can't name a different patient.
+- **SQLite.** No database server to install, so a reviewer can run the project in
+  under a minute. SQLAlchemy keeps the code portable to PostgreSQL by changing the URL.
+- **Plain HTML/CSS/JS front end, served by the same app.** One page doesn't need a
+  framework or a build step, and serving it from FastAPI means one command runs
+  everything and no CORS setup is needed.
+- **Front-end error handling.** Every request has a 10-second timeout. Network
+  failures, timeouts, server errors and validation errors each get their own plain
+  message. **What the user typed is never cleared on failure**, and the submit button
+  is disabled while saving, so an entry can't be submitted twice by accident.
+- **Safe rendering.** User text is inserted with `textContent`, never `innerHTML`, so a
+  description like `<img src=x onerror=alert(1)>` is shown as text and never runs.
+- **Honest chart.** The x-axis is real time, so a gap of days looks like a gap. The
+  y-axis is fixed at 1–10 so small changes don't look dramatic, and the curve never
+  overshoots the real values. Chart.js is pinned to a version with a
+  [Subresource Integrity](https://developer.mozilla.org/docs/Web/Security/Subresource_Integrity)
+  hash, so the browser refuses a tampered file.
+
+## Testing
+
+`uv run pytest` runs 44 tests against a fresh temporary SQLite database each:
+
+- **Creating logs:** valid input, default timestamp, timezone conversion, boundaries
+  (severity 1 and 10, 500-character description).
+- **Rejecting bad input:** empty, whitespace-only, too long or non-string
+  descriptions; severity `0`, `11`, `-1`, `5.5`, `5.0`, `"5"`, `true`, `null` or missing;
+  future timestamps; unknown fields; malformed JSON; invalid patient IDs.
+- **Listing logs:** newest first by default, oldest first with `order=asc`, ties broken
+  by id, invalid `order`, unknown patient (empty list), and **one patient never sees
+  another patient's logs**.
+- **Serving the UI:** the page and its assets load.
+
+The front end was checked by hand in a real browser: submitting with the server
+unreachable, server errors, validation errors, slow responses, the chart library
+blocked, and a 375px-wide phone screen.
+
+## Limitations and next steps
+
+- **No authentication** (out of scope for this brief): anyone who knows a patient ID
+  can read and add that patient's logs. A real deployment would add login and check
+  that the signed-in user owns the patient ID.
+- Entries can't be edited or deleted yet.
+- No automated browser tests. Playwright end-to-end tests for the error states
+  would be the next addition.
+- For larger histories: pagination on the list endpoint and a date-range filter on
+  the chart.
+- Schema changes would need migrations (Alembic) instead of `create_all`.
+
+## AI usage
+
+**Tools used:** Claude Code (Anthropic's AI coding assistant in the terminal/VS Code),
+running the Claude Opus model.
+
+**What it touched:**
+
+- Planning: turning the brief into the design notes in [`docs/design.md`](docs/design.md)
+  and a step-by-step build plan.
+- Code: the backend (`app/`), the tests (`tests/`), the front end (`static/`), the
+  GitHub Actions workflow and drafts of this README.
+- Checking: running the tests and linter, and driving a real browser to check the UI
+  (error states, phone layout, chart edge cases) and take the screenshot.
+
+**What I verified or changed afterwards:**
+
+<!-- TODO(Tanuj): replace these placeholders with what you personally reviewed,
+     tested and changed. Only you can write this part honestly. -->
+
+- TODO(Tanuj): e.g. "Read every file and can explain each layer; ran the app locally
+  and tried …"
+- TODO(Tanuj): e.g. "Changed … because …"
+- TODO(Tanuj): e.g. "Checked the validation rules against the brief by …"
