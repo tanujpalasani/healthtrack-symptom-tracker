@@ -38,7 +38,11 @@ class SymptomCreate(BaseModel):
         if value is None:
             return None
         # A timestamp without a timezone is treated as UTC.
-        value = value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
+        try:
+            value = value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
+        except OverflowError:
+            # e.g. 0001-01-01T00:00+01:00 falls before year 1 once converted to UTC.
+            raise ValueError("Timestamp is out of range") from None
         if value > datetime.now(UTC) + CLOCK_SKEW_ALLOWANCE:
             raise ValueError("Timestamp cannot be in the future")
         return value

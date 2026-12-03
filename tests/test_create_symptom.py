@@ -118,6 +118,26 @@ def test_rejects_future_timestamp(client: TestClient) -> None:
     assert "future" in response.json()["detail"][0]["msg"]
 
 
+@pytest.mark.parametrize(
+    "timestamp",
+    ["0001-01-01T00:00:00+01:00", "9999-12-31T23:59:59-01:00"],
+    ids=["before-year-1-in-utc", "after-year-9999-in-utc"],
+)
+def test_rejects_out_of_range_timestamp(client: TestClient, timestamp: str) -> None:
+    response = post(client, {**VALID, "timestamp": timestamp})
+
+    assert response.status_code == 422
+    assert error_field(response) == "timestamp"
+
+
+def test_accepts_timestamp_within_clock_skew_allowance(client: TestClient) -> None:
+    one_minute_ahead = (datetime.now(UTC) + timedelta(minutes=1)).isoformat()
+
+    response = post(client, {**VALID, "timestamp": one_minute_ahead})
+
+    assert response.status_code == 201
+
+
 def test_rejects_unknown_fields(client: TestClient) -> None:
     response = post(client, {**VALID, "patient_id": "someone-else"})
 
