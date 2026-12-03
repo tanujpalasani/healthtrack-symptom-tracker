@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>HealthTrack — Symptom Tracker</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f766e'/%3E%3Cpath d='M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z' fill='white'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">+</span>
+          <div>
+            <h1>HealthTrack</h1>
+            <p class="tagline">Track your symptoms. Share the trend with your doctor.</p>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- Choose which patient's log to work with -->
+      <section class="card patient-card" aria-labelledby="patient-heading">
+        <form id="patient-form" class="patient-form" novalidate>
+          <div class="field">
+            <label id="patient-heading" for="patient-id">Patient ID</label>
+            <div class="inline-input">
+              <input
+                id="patient-id"
+                name="patient-id"
+                type="text"
+                autocomplete="off"
+                maxlength="64"
+                placeholder="e.g. patient-001"
+                aria-describedby="patient-id-hint patient-id-error"
+                required
+              />
+              <button type="submit" class="button button-secondary">Open</button>
+            </div>
+            <p id="patient-id-hint" class="hint">Letters, numbers, hyphens and underscores.</p>
+            <p id="patient-id-error" class="field-error" role="alert"></p>
+          </div>
+        </form>
+      </section>
+
+      <!-- Shown until a patient ID is chosen -->
+      <section id="welcome" class="card welcome">
+        <h2>Welcome</h2>
+        <p>Enter your patient ID to start logging symptoms and see your history.</p>
+      </section>
+
+      <!-- Main workspace, revealed once a patient is chosen -->
+      <div id="workspace" class="workspace" hidden>
+        <section class="card" aria-labelledby="log-heading">
+          <h2 id="log-heading">Log a symptom</h2>
+
+          <div id="form-banner" class="banner" role="alert" hidden></div>
+
+          <form id="symptom-form" novalidate>
+            <div class="field">
+              <label for="description">What are you feeling?</label>
+              <textarea
+                id="description"
+                name="description"
+                rows="3"
+                maxlength="500"
+                placeholder="e.g. Throbbing headache behind my eyes"
+                aria-describedby="description-count description-error"
+                required
+              ></textarea>
+              <div class="field-meta">
+                <p id="description-error" class="field-error" role="alert"></p>
+                <span id="description-count" class="counter">0 / 500</span>
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="severity-header">
+                <label for="severity">Severity</label>
+                <span id="severity-badge" class="badge badge-moderate">
+                  <span id="severity-value">5</span> · <span id="severity-label">Moderate</span>
+                </span>
+              </div>
+              <input
+                id="severity"
+                name="severity"
+                type="range"
+                min="1"
+                max="10"
+                step="1"
+                value="5"
+                aria-describedby="severity-error"
+              />
+              <div class="scale" aria-hidden="true">
+                <span>1 · Mild</span><span>10 · Severe</span>
+              </div>
+              <p id="severity-error" class="field-error" role="alert"></p>
+            </div>
+
+            <div class="field">
+              <label for="occurred-at">When did it happen? <span class="optional">(optional)</span></label>
+              <input
+                id="occurred-at"
+                name="occurred-at"
+                type="datetime-local"
+                aria-describedby="occurred-at-hint occurred-at-error"
+              />
+              <p id="occurred-at-hint" class="hint">Leave empty to use the current time.</p>
+              <p id="occurred-at-error" class="field-error" role="alert"></p>
+            </div>
+
+            <button id="submit-button" type="submit" class="button button-primary">
+              Log symptom
+            </button>
+          </form>
+        </section>
+
+        <div class="stack">
+          <section id="trend-card" class="card" aria-labelledby="trend-heading" hidden>
+            <h2 id="trend-heading">Severity trend</h2>
+            <div class="chart-wrap">
+              <canvas id="trend-chart" aria-label="Line chart of symptom severity over time" role="img"></canvas>
+            </div>
+            <p id="trend-empty" class="empty-state" hidden></p>
+          </section>
+
+          <section class="card" aria-labelledby="history-heading">
+            <div class="card-header">
+              <h2 id="history-heading">History</h2>
+              <span id="history-count" class="count"></span>
+            </div>
+            <p id="history-patient" class="hint"></p>
+
+            <div id="history-status" class="empty-state" role="status"></div>
+            <button id="retry-button" type="button" class="button button-secondary" hidden>
+              Try again
+            </button>
+
+            <div class="table-wrap">
+              <table id="history-table" hidden>
+                <thead>
+                  <tr>
+                    <th scope="col">When</th>
+                    <th scope="col">Severity</th>
+                    <th scope="col">Description</th>
+                  </tr>
+                </thead>
+                <tbody id="history-body"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+    <script src="/static/app.js"></script>
+  </body>
+</html>
