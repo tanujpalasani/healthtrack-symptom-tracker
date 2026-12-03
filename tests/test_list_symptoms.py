@@ -2,6 +2,7 @@
 
 from datetime import datetime
 
+import pytest
 from fastapi.testclient import TestClient
 
 NOV_1 = "2026-11-01T09:00:00Z"
@@ -67,7 +68,19 @@ def test_unknown_patient_returns_empty_list(client: TestClient) -> None:
     assert response.json() == []
 
 
-def test_list_rejects_invalid_patient_id(client: TestClient) -> None:
-    response = client.get(url("bad id"))
+@pytest.mark.parametrize(
+    "patient_id",
+    ["bad id", "a" * 65, "name@example"],
+    ids=["space", "too-long", "at-sign"],
+)
+def test_list_rejects_invalid_patient_id(client: TestClient, patient_id: str) -> None:
+    response = client.get(url(patient_id))
 
     assert response.status_code == 422
+
+
+def test_patient_id_containing_slash_is_not_found(client: TestClient) -> None:
+    # A "/" splits the URL into different path segments, so no route matches:
+    # the standard answer is 404, and nothing is stored or returned.
+    assert client.get(url("a%2Fb")).status_code == 404
+    assert client.post(url("a%2Fb"), json={"description": "x", "severity": 1}).status_code == 404
