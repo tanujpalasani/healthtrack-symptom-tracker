@@ -16,6 +16,7 @@ const STORAGE_KEY = "healthtrack.patientId";
 const PATIENT_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 const MAX_DESCRIPTION_LENGTH = 500;
 const DEFAULT_SEVERITY = 5;
+const PATIENT_ID_HINT = "Letters, numbers, hyphens and underscores.";
 
 // ---------- Page elements ----------
 
@@ -24,12 +25,14 @@ const $ = (id) => document.getElementById(id);
 const el = {
   patientForm: $("patient-form"),
   patientId: $("patient-id"),
+  patientIdHint: $("patient-id-hint"),
   patientIdError: $("patient-id-error"),
   welcome: $("welcome"),
   workspace: $("workspace"),
 
   form: $("symptom-form"),
   formBanner: $("form-banner"),
+  logPatient: $("log-patient"),
   description: $("description"),
   descriptionCount: $("description-count"),
   severity: $("severity"),
@@ -226,6 +229,8 @@ function openPatient(patientId) {
   el.welcome.hidden = true;
   el.workspace.hidden = false;
   el.historyPatient.textContent = `Entries for ${patientId}`;
+  el.logPatient.textContent = `Saving entries for ${patientId}`;
+  updatePatientHint();
 
   // Never leave the previous patient's entries on screen while loading.
   el.historyBody.replaceChildren();
@@ -235,6 +240,19 @@ function openPatient(patientId) {
   clearFormErrors();
 
   loadLogs();
+}
+
+/**
+ * If the ID box is edited but "Open" isn't pressed, new entries would still go to the
+ * current patient, so say so instead of letting the two silently disagree.
+ */
+function updatePatientHint() {
+  const typed = el.patientId.value.trim();
+  const isSwitching = currentPatientId !== null && typed !== currentPatientId;
+  el.patientIdHint.textContent = isSwitching
+    ? `Press Open to switch patient. New entries still go to ${currentPatientId}.`
+    : PATIENT_ID_HINT;
+  el.patientIdHint.classList.toggle("hint-warning", isSwitching);
 }
 
 // ---------- History ----------
@@ -550,6 +568,7 @@ function updateCounter() {
 
 function init() {
   el.patientForm.addEventListener("submit", handlePatientSubmit);
+  el.patientId.addEventListener("input", updatePatientHint);
   el.form.addEventListener("submit", handleSymptomSubmit);
   el.retryButton.addEventListener("click", loadLogs);
 

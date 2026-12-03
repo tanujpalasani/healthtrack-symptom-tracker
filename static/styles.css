@@ -219,6 +219,15 @@ button:focus-visible {
   margin-top: 4px;
 }
 
+.hint-warning {
+  color: var(--moderate);
+  font-weight: 500;
+}
+
+.log-patient {
+  margin: -10px 0 16px;
+}
+
 .field-error {
   color: var(--danger);
   font-size: 0.85rem;
