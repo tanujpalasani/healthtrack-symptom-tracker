@@ -46,7 +46,7 @@ file, set `HEALTHTRACK_DATABASE_URL`, for example
 ### Tests and linting
 
 ```bash
-uv run pytest                 # 44 tests
+uv run pytest                 # 50 tests
 uv run ruff check .           # lint
 uv run ruff format --check .  # formatting
 ```
@@ -65,10 +65,10 @@ GitHub Actions runs the same three commands on Python 3.12 and 3.14 for every pu
 
 | Field | Rule |
 |---|---|
-| `patient_id` (in the URL) | 1–64 characters: letters, digits, `-` or `_` |
+| `patient_id` (in the URL) | 1–64 characters: letters, digits, `-` or `_`. Other IDs get `422`; an ID containing `/` changes the URL path, so it gets `404` |
 | `description` | Required. Surrounding whitespace is trimmed; must then be 1–500 characters |
 | `severity` | Required. A whole number from 1 to 10. `0`, `11`, `5.5`, `"5"` and `true` are rejected |
-| `timestamp` | Optional, ISO 8601. Defaults to now. A time without a timezone is treated as UTC. Must not be in the future |
+| `timestamp` | Optional, ISO 8601. Defaults to now. A time without a timezone is treated as UTC. Must not be in the future (5 minutes of clock drift is allowed) |
 
 Any other field in the body is rejected, so a request can't quietly carry data the API ignores.
 
@@ -143,6 +143,9 @@ changed and tested on their own.
   failures, timeouts, server errors and validation errors each get their own plain
   message. **What the user typed is never cleared on failure**, and the submit button
   is disabled while saving, so an entry can't be submitted twice by accident.
+- **No entries under the wrong patient.** The Log card always names the patient that
+  entries are saved for. If the ID box is edited without pressing "Open", a warning
+  says new entries still go to the current patient.
 - **Safe rendering.** User text is inserted with `textContent`, never `innerHTML`, so a
   description like `<img src=x onerror=alert(1)>` is shown as text and never runs.
 - **Honest chart.** The x-axis is real time, so a gap of days looks like a gap. The
@@ -153,13 +156,14 @@ changed and tested on their own.
 
 ## Testing
 
-`uv run pytest` runs 44 tests against a fresh temporary SQLite database each:
+`uv run pytest` runs 50 tests against a fresh temporary SQLite database each:
 
 - **Creating logs:** valid input, default timestamp, timezone conversion, boundaries
   (severity 1 and 10, 500-character description).
 - **Rejecting bad input:** empty, whitespace-only, too long or non-string
   descriptions; severity `0`, `11`, `-1`, `5.5`, `5.0`, `"5"`, `true`, `null` or missing;
-  future timestamps; unknown fields; malformed JSON; invalid patient IDs.
+  future or out-of-range timestamps; unknown fields; malformed JSON; invalid patient
+  IDs on both endpoints.
 - **Listing logs:** newest first by default, oldest first with `order=asc`, ties broken
   by id, invalid `order`, unknown patient (empty list), and **one patient never sees
   another patient's logs**.
