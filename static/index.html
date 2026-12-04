@@ -24,6 +24,9 @@
     </header>
 
     <main class="container">
+      <!-- Only shown when printing: identifies the report -->
+      <p id="print-header" class="print-header"></p>
+
       <!-- Choose which patient's log to work with -->
       <section class="card patient-card" aria-labelledby="patient-heading">
         <form id="patient-form" class="patient-form" novalidate>
@@ -56,7 +59,7 @@
 
       <!-- Main workspace, revealed once a patient is chosen -->
       <div id="workspace" class="workspace" hidden>
-        <section class="card" aria-labelledby="log-heading">
+        <section id="log-card" class="card" aria-labelledby="log-heading">
           <h2 id="log-heading">Log a symptom</h2>
           <p id="log-patient" class="hint log-patient"></p>
 
@@ -122,6 +125,38 @@
         </section>
 
         <div class="stack">
+          <section id="summary-card" class="card" aria-labelledby="summary-heading">
+            <div class="card-header">
+              <h2 id="summary-heading">Summary for your doctor</h2>
+              <button id="print-button" type="button" class="button button-secondary" disabled>
+                Print for my doctor
+              </button>
+            </div>
+            <p id="summary-status" class="empty-state"></p>
+            <dl id="summary-stats" class="stats" hidden>
+              <div class="stat">
+                <dt>Entries this week</dt>
+                <dd id="stat-week" class="stat-value"></dd>
+                <dd id="stat-week-note" class="stat-note"></dd>
+              </div>
+              <div class="stat">
+                <dt>Average severity</dt>
+                <dd id="stat-average" class="stat-value"></dd>
+                <dd id="stat-trend" class="stat-note"></dd>
+              </div>
+              <div class="stat">
+                <dt>Most severe</dt>
+                <dd id="stat-worst" class="stat-value"></dd>
+                <dd id="stat-worst-note" class="stat-note"></dd>
+              </div>
+              <div class="stat">
+                <dt>Latest entry</dt>
+                <dd id="stat-latest" class="stat-value"></dd>
+                <dd id="stat-latest-note" class="stat-note"></dd>
+              </div>
+            </dl>
+          </section>
+
           <section id="trend-card" class="card" aria-labelledby="trend-heading">
             <h2 id="trend-heading">Severity trend</h2>
             <div id="trend-chart-wrap" class="chart-wrap">

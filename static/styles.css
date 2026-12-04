@@ -383,6 +383,76 @@ input[type="range"] {
   font-weight: 500;
 }
 
+/* ---------- Doctor summary ---------- */
+
+.card-header .button {
+  padding: 6px 14px;
+  font-size: 0.9rem;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 12px 0 0;
+}
+
+.stat {
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  min-width: 0;
+}
+
+.stat dt {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.stat dd {
+  margin: 0;
+}
+
+.stat-value {
+  font-size: 1.35rem;
+  font-weight: 700;
+  margin: 4px 0 2px !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-value .badge {
+  font-size: 0.95rem;
+}
+
+.stat-note {
+  color: var(--muted);
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+
+.trend-improving {
+  color: var(--mild);
+  font-weight: 600;
+}
+
+.trend-worsening {
+  color: var(--severe);
+  font-weight: 600;
+}
+
+.trend-steady {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.print-header {
+  display: none;
+}
+
 /* ---------- Table ---------- */
 
 .table-wrap {
@@ -437,6 +507,14 @@ td.description {
 /* ---------- Small screens ---------- */
 
 @media (max-width: 720px) {
+  .stat {
+    padding: 10px 12px;
+  }
+
+  .stat-value {
+    font-size: 1.1rem;
+  }
+
   .workspace {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -488,5 +566,64 @@ td.description {
   .toast {
     left: 20px;
     text-align: center;
+  }
+}
+
+/* ---------- Printed report for the doctor ---------- */
+
+@media print {
+  @page {
+    margin: 14mm;
+  }
+
+  :root {
+    background: #fff;
+  }
+
+  .site-header,
+  .patient-card,
+  #welcome,
+  #log-card,
+  #print-button,
+  #retry-button,
+  .toast {
+    display: none !important;
+  }
+
+  .print-header {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 12px;
+  }
+
+  .container {
+    max-width: none;
+    padding: 0;
+  }
+
+  .workspace,
+  .stack {
+    display: block;
+  }
+
+  .card {
+    box-shadow: none;
+    margin-bottom: 12px !important;
+    break-inside: avoid;
+  }
+
+  .stats {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  tr {
+    break-inside: avoid;
+  }
+
+  /* Keep the severity colours when printing. */
+  .badge,
+  .stat {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
 }

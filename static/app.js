@@ -46,6 +46,19 @@ const el = {
   trendChartWrap: $("trend-chart-wrap"),
   trendEmpty: $("trend-empty"),
 
+  summaryStatus: $("summary-status"),
+  summaryStats: $("summary-stats"),
+  statWeek: $("stat-week"),
+  statWeekNote: $("stat-week-note"),
+  statAverage: $("stat-average"),
+  statTrend: $("stat-trend"),
+  statWorst: $("stat-worst"),
+  statWorstNote: $("stat-worst-note"),
+  statLatest: $("stat-latest"),
+  statLatestNote: $("stat-latest-note"),
+  printButton: $("print-button"),
+  printHeader: $("print-header"),
+
   historyCount: $("history-count"),
   historyPatient: $("history-patient"),
   historyStatus: $("history-status"),
@@ -159,6 +172,11 @@ function formatWhen(isoString) {
   return dateFormatter.format(new Date(isoString));
 }
 
+/** A compact date and time, e.g. "3 Dec, 08:45". */
+function formatShort(isoString) {
+  return shortDateTimeFormatter.format(new Date(isoString));
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 const shortDateFormatter = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" });
 const shortDateTimeFormatter = new Intl.DateTimeFormat(undefined, {
@@ -176,6 +194,10 @@ function toLocalInputValue(date) {
 
 function patientPath(patientId) {
   return `/patients/${encodeURIComponent(patientId)}/symptoms`;
+}
+
+function summaryPath(patientId) {
+  return `/patients/${encodeURIComponent(patientId)}/summary`;
 }
 
 function savePatientId(patientId) {
@@ -237,6 +259,7 @@ function openPatient(patientId) {
   el.historyTable.hidden = true;
   el.historyCount.textContent = "";
   showTrendMessage("Loading…");
+  showSummaryMessage("Loading…");
   clearFormErrors();
 
   loadLogs();
@@ -265,9 +288,13 @@ async function loadLogs() {
   }
 
   try {
-    const logs = await apiRequest(`${patientPath(patientId)}?order=desc`);
+    const [logs, summary] = await Promise.all([
+      apiRequest(`${patientPath(patientId)}?order=desc`),
+      apiRequest(summaryPath(patientId)),
+    ]);
     if (patientId !== currentPatientId) return; // the user switched patient meanwhile
     renderLogs(logs);
+    renderSummary(summary);
   } catch (error) {
     if (patientId !== currentPatientId) return;
     el.historyTable.hidden = true;
@@ -278,6 +305,7 @@ async function loadLogs() {
         : "Couldn't load your history. Please try again.";
     el.retryButton.hidden = false;
     showTrendMessage("The trend will appear once your history loads.");
+    showSummaryMessage("The summary will appear once your history loads.");
   }
 }
 
@@ -301,11 +329,7 @@ function buildRow(log) {
 
   const severity = document.createElement("td");
   severity.className = "severity";
-  const badge = document.createElement("span");
-  const level = severityLevel(log.severity);
-  badge.className = `badge ${level.className}`;
-  badge.textContent = `${log.severity} · ${level.label}`;
-  severity.append(badge);
+  severity.append(severityBadge(log.severity));
 
   // textContent (never innerHTML) so user text is always shown as plain text.
   const description = document.createElement("td");
@@ -314,6 +338,76 @@ function buildRow(log) {
 
   row.append(when, severity, description);
   return row;
+}
+
+// ---------- Doctor summary ----------
+
+const TREND_TEXT = {
+  improving: { arrow: "↓", label: "Improving", className: "trend-improving" },
+  worsening: { arrow: "↑", label: "Worsening", className: "trend-worsening" },
+  steady: { arrow: "→", label: "Steady", className: "trend-steady" },
+};
+
+/** Fill the four summary figures from GET /summary. */
+function renderSummary(summary) {
+  if (summary.total_entries === 0) {
+    showSummaryMessage("Your summary will appear here once you log symptoms.");
+    return;
+  }
+
+  const thisWeek = summary.last_7_days;
+  const previousWeek = summary.previous_7_days;
+
+  el.statWeek.textContent = String(thisWeek.entries);
+  el.statWeekNote.textContent = `Week before: ${previousWeek.entries}`;
+
+  el.statAverage.textContent =
+    thisWeek.average_severity === null ? "—" : `${thisWeek.average_severity.toFixed(1)} / 10`;
+  const trend = TREND_TEXT[summary.trend];
+  if (trend) {
+    // Arrow and word together, so the meaning never depends on colour alone.
+    el.statTrend.textContent =
+      `${trend.arrow} ${trend.label} (week before: ` +
+      `${previousWeek.average_severity.toFixed(1)})`;
+    el.statTrend.className = `stat-note ${trend.className}`;
+  } else {
+    el.statTrend.textContent =
+      thisWeek.entries === 0 ? "No entries this week" : "Needs entries in both weeks to compare";
+    el.statTrend.className = "stat-note";
+  }
+
+  const worst = summary.most_severe;
+  el.statWorst.replaceChildren(severityBadge(worst.severity));
+  el.statWorstNote.textContent =
+    `${formatShort(worst.timestamp)} · ${truncate(worst.description, 60)}`;
+
+  const latest = summary.latest;
+  el.statLatest.textContent = formatShort(latest.timestamp);
+  el.statLatestNote.textContent = `${latest.severity}/10 · ${truncate(latest.description, 60)}`;
+
+  el.summaryStatus.textContent = "";
+  el.summaryStats.hidden = false;
+  el.printButton.disabled = false;
+}
+
+function showSummaryMessage(message) {
+  el.summaryStats.hidden = true;
+  el.summaryStatus.textContent = message;
+  el.printButton.disabled = true;
+}
+
+function severityBadge(severity) {
+  const level = severityLevel(severity);
+  const badge = document.createElement("span");
+  badge.className = `badge ${level.className}`;
+  badge.textContent = `${severity} · ${level.label}`;
+  return badge;
+}
+
+function updatePrintHeader() {
+  el.printHeader.textContent =
+    `HealthTrack symptom report · Patient ID: ${currentPatientId} · ` +
+    `Printed ${dateFormatter.format(new Date())}`;
 }
 
 // ---------- Severity trend chart ----------
@@ -571,6 +665,13 @@ function init() {
   el.patientId.addEventListener("input", updatePatientHint);
   el.form.addEventListener("submit", handleSymptomSubmit);
   el.retryButton.addEventListener("click", loadLogs);
+  el.printButton.addEventListener("click", () => window.print());
+  // Fit the report header and chart to the printed page, then back to the screen.
+  window.addEventListener("beforeprint", () => {
+    updatePrintHeader();
+    trendChart?.resize();
+  });
+  window.addEventListener("afterprint", () => trendChart?.resize());
 
   el.description.addEventListener("input", () => {
     updateCounter();
