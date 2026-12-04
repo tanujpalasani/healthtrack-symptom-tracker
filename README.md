@@ -4,7 +4,8 @@
 
 A small web app where patients log their symptoms over time, review them in a table
 and see how severity changes on a chart, so they can talk to their doctor with real
-data instead of memory.
+data instead of memory. A **doctor summary** compares this week with last week, and a
+**printable report** gives the patient something to bring to an appointment.
 
 ![HealthTrack screenshot](docs/screenshot.png)
 
@@ -18,6 +19,7 @@ data instead of memory.
 | Front end to log symptoms and view them in a table | [`static/`](static/) |
 | Front-end error handling (network failures, invalid input) with clear feedback | [`static/app.js`](static/app.js) |
 | Line chart of severity over time | [`static/app.js`](static/app.js) (Chart.js) |
+| **Extra:** doctor summary (this week vs last week, trend, most severe, latest) and a one-page printable report | `GET /api/patients/{patient_id}/summary` — [`app/summary.py`](app/summary.py); print styles in [`static/styles.css`](static/styles.css) |
 
 ## Quick start
 
@@ -46,7 +48,7 @@ file, set `HEALTHTRACK_DATABASE_URL`, for example
 ### Tests and linting
 
 ```bash
-uv run pytest                 # 50 tests
+uv run pytest                 # 61 tests
 uv run ruff check .           # lint
 uv run ruff format --check .  # formatting
 ```
@@ -59,6 +61,7 @@ GitHub Actions runs the same three commands on Python 3.12 and 3.14 for every pu
 |---|---|---|---|
 | `POST` | `/api/patients/{patient_id}/symptoms` | Log a symptom | `201` created log · `422` invalid input |
 | `GET` | `/api/patients/{patient_id}/symptoms?order=desc` | All logs for a patient, sorted by timestamp (`desc` = newest first, default; `asc` = oldest first) | `200` list (empty if none) · `422` invalid patient ID or order |
+| `GET` | `/api/patients/{patient_id}/summary` | Summary for the doctor: entries and average severity for the last 7 days and the 7 before, trend, most severe and latest entry | `200` · `422` invalid patient ID |
 | `GET` | `/api/health` | Health check | `200` |
 
 ### Validation rules
@@ -84,6 +87,10 @@ curl -X POST http://127.0.0.1:8000/api/patients/patient-001/symptoms \
 # Get the patient's logs, newest first
 curl http://127.0.0.1:8000/api/patients/patient-001/symptoms
 
+# Summary for the doctor
+curl http://127.0.0.1:8000/api/patients/patient-001/summary
+# 200 → {"total_entries", "last_7_days", "previous_7_days", "trend", "most_severe", "latest", "generated_at"}
+
 # Invalid input
 curl -X POST http://127.0.0.1:8000/api/patients/patient-001/symptoms \
   -H "Content-Type: application/json" -d '{"description": "   ", "severity": 11}'
@@ -99,6 +106,7 @@ app/
   routes.py       HTTP endpoints — thin: validated input → repository → response
   schemas.py      Pydantic models: request validation rules and response shape
   repository.py   All database queries (create a log, list a patient's logs)
+  summary.py      The doctor summary: a pure function of (logs, now)
   models.py       SQLAlchemy table definition + UTC datetime handling
   database.py     Engine and declarative base
 static/
@@ -148,6 +156,14 @@ changed and tested on their own.
   says new entries still go to the current patient.
 - **Safe rendering.** User text is inserted with `textContent`, never `innerHTML`, so a
   description like `<img src=x onerror=alert(1)>` is shown as text and never runs.
+- **Insights for the doctor, not just data.** The brief's goal is sharing insights with
+  healthcare providers, so the app says what changed: this week's average severity
+  against last week's, labelled *improving*, *worsening* or *steady*. It only counts
+  as a change if the average moves by at least 1 point on the 1–10 scale, and it says
+  "not enough data" rather than guess when a week is empty. The calculation is a pure
+  function (`summarize(logs, now)`), so every rule is tested without a database or a
+  real clock. "Print for my doctor" uses print styles to turn the page into a one-page
+  report (summary, chart and full history) that can also be saved as a PDF.
 - **Honest chart.** The x-axis is real time, so a gap of days looks like a gap. The
   y-axis is fixed at 1–10 so small changes don't look dramatic, and the curve never
   overshoots the real values. Chart.js is pinned to a version with a
@@ -156,7 +172,7 @@ changed and tested on their own.
 
 ## Testing
 
-`uv run pytest` runs 50 tests against a fresh temporary SQLite database each:
+`uv run pytest` runs 61 tests against a fresh temporary SQLite database each:
 
 - **Creating logs:** valid input, default timestamp, timezone conversion, boundaries
   (severity 1 and 10, 500-character description).
@@ -167,11 +183,13 @@ changed and tested on their own.
 - **Listing logs:** newest first by default, oldest first with `order=asc`, ties broken
   by id, invalid `order`, unknown patient (empty list), and **one patient never sees
   another patient's logs**.
+- **Doctor summary:** improving / worsening / steady / not-enough-data, the exact week
+  boundaries, rounding, ties for "most severe", patient isolation and an empty patient.
 - **Serving the UI:** the page and its assets load.
 
 The front end was checked by hand in a real browser: submitting with the server
 unreachable, server errors, validation errors, slow responses, the chart library
-blocked, and a 375px-wide phone screen.
+blocked, the printed report, and a 375px-wide phone screen.
 
 ## Limitations and next steps
 
@@ -200,6 +218,8 @@ assistant, running the Claude Opus model in VS Code) as a pair programmer.
   code was written, including the data model, the API shape and the validation rules.
 - Checked the plan against every requirement and scoring criterion in the brief.
   That review added the GitHub Actions workflow, so every push is tested automatically.
+- Asked for the project to stand out from other submissions. The doctor summary and
+  printable report were added in response to that request.
 - Recorded the demo video and the code walkthrough.
 
 **Claude Code's part**
@@ -217,7 +237,7 @@ assistant, running the Claude Opus model in VS Code) as a pair programmer.
 
 **How the result was verified**
 
-- 50 automated tests and lint checks pass locally and on GitHub Actions
+- 61 automated tests and lint checks pass locally and on GitHub Actions
   (Python 3.12 and 3.14).
 - The setup steps in this README were followed on a fresh clone.
 - The UI was checked in a real browser, including with the server unreachable and the
