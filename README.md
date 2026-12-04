@@ -48,7 +48,7 @@ file, set `HEALTHTRACK_DATABASE_URL`, for example
 ### Tests and linting
 
 ```bash
-uv run pytest                 # 61 tests
+uv run pytest                 # 65 tests
 uv run ruff check .           # lint
 uv run ruff format --check .  # formatting
 ```
@@ -61,7 +61,7 @@ GitHub Actions runs the same three commands on Python 3.12 and 3.14 for every pu
 |---|---|---|---|
 | `POST` | `/api/patients/{patient_id}/symptoms` | Log a symptom | `201` created log · `422` invalid input |
 | `GET` | `/api/patients/{patient_id}/symptoms?order=desc` | All logs for a patient, sorted by timestamp (`desc` = newest first, default; `asc` = oldest first) | `200` list (empty if none) · `422` invalid patient ID or order |
-| `GET` | `/api/patients/{patient_id}/summary` | Summary for the doctor: entries and average severity for the last 7 days and the 7 before, trend, most severe and latest entry | `200` · `422` invalid patient ID |
+| `GET` | `/api/patients/{patient_id}/summary` | Summary for the doctor: entries and average severity for the last 7 days and the 7 before, trend, this week's mild / moderate / severe counts, most severe and latest entry | `200` · `422` invalid patient ID |
 | `GET` | `/api/health` | Health check | `200` |
 
 ### Validation rules
@@ -172,7 +172,7 @@ changed and tested on their own.
 
 ## Testing
 
-`uv run pytest` runs 61 tests against a fresh temporary SQLite database each:
+`uv run pytest` runs 65 tests against a fresh temporary SQLite database each:
 
 - **Creating logs:** valid input, default timestamp, timezone conversion, boundaries
   (severity 1 and 10, 500-character description).
@@ -183,8 +183,10 @@ changed and tested on their own.
 - **Listing logs:** newest first by default, oldest first with `order=asc`, ties broken
   by id, invalid `order`, unknown patient (empty list), and **one patient never sees
   another patient's logs**.
-- **Doctor summary:** improving / worsening / steady / not-enough-data, the exact week
-  boundaries, rounding, ties for "most severe", patient isolation and an empty patient.
+- **Doctor summary:** improving / worsening / steady / not-enough-data (including a
+  change of exactly one point between decimal averages), the exact week boundaries,
+  rounding, the mild / moderate / severe breakdown, ties for "most severe", patient
+  isolation and an empty patient.
 - **Serving the UI:** the page and its assets load.
 
 The front end was checked by hand in a real browser: submitting with the server
@@ -220,13 +222,18 @@ assistant, running the Claude Opus model in VS Code) as a pair programmer.
   That review added the GitHub Actions workflow, so every push is tested automatically.
 - Asked for the project to stand out from other submissions. The doctor summary and
   printable report were added in response to that request.
+- Wrote the severity breakdown myself: this week's mild / moderate / severe counts in
+  the summary API. That covers the schema field, the `_severity_breakdown` calculation
+  in [`app/summary.py`](app/summary.py) and its test. Claude Code gave me the steps and
+  reviewed my change, then showed the counts on the summary card.
 - Recorded the demo video and the code walkthrough.
 
 **Claude Code's part**
 
 - Turned the brief and my decisions into the design notes and a step-by-step plan.
-- Wrote the code: the backend (`app/`), the tests (`tests/`), the front end
-  (`static/`), the CI workflow and the first draft of this README.
+- Wrote the code apart from the severity breakdown above: the backend (`app/`), the
+  tests (`tests/`), the front end (`static/`), the CI workflow and the first draft of
+  this README.
 - Checked its own work: ran the tests and linter after every step, drove a real
   browser to test the UI (error states, phone layout, chart edge cases) and followed
   this README on a fresh clone to confirm the setup steps work.
@@ -234,10 +241,13 @@ assistant, running the Claude Opus model in VS Code) as a pair programmer.
   a test first: extreme timestamps caused a server error (500) instead of a validation
   error (422), and an entry could be saved under the previous patient if the ID box
   had been edited without pressing "Open".
+- Ran a second review of the doctor summary. It found that a change of exactly one
+  point could show as "steady" because of floating-point rounding (1.3 − 2.3 =
+  −0.9999…), which was also fixed with a test first.
 
 **How the result was verified**
 
-- 61 automated tests and lint checks pass locally and on GitHub Actions
+- 65 automated tests and lint checks pass locally and on GitHub Actions
   (Python 3.12 and 3.14).
 - The setup steps in this README were followed on a fresh clone.
 - The UI was checked in a real browser, including with the server unreachable and the
