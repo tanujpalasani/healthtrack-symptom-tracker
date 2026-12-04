@@ -1,13 +1,15 @@
 """HTTP endpoints. Kept thin: validate input, call the repository, return the result."""
 
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Request, status
 from sqlalchemy.orm import Session
 
 from app import repository
-from app.schemas import PATIENT_ID_PATTERN, SortOrder, SymptomCreate, SymptomRead
+from app.schemas import PATIENT_ID_PATTERN, PatientSummary, SortOrder, SymptomCreate, SymptomRead
+from app.summary import summarize
 
 router = APIRouter(prefix="/api")
 
@@ -46,3 +48,10 @@ def list_symptoms(
     """Return all of a patient's logs sorted by timestamp (newest first by default)."""
     logs = repository.list_logs(session, patient_id, order)
     return [SymptomRead.model_validate(log) for log in logs]
+
+
+@router.get("/patients/{patient_id}/summary", response_model=PatientSummary)
+def get_summary(patient_id: PatientId, session: DbSession) -> PatientSummary:
+    """A short overview for the patient's doctor: this week vs last week, and more."""
+    logs = repository.list_logs(session, patient_id, SortOrder.ASC)
+    return summarize(logs, datetime.now(UTC))

@@ -133,3 +133,28 @@ isolation; empty results. The UI is checked by hand in a real browser.
 
 - Exact visual styling (palette, spacing) within "clean and calm".
 - Exact pinned dependency versions (verified to work on the Python in use).
+
+## Addition: doctor summary and printable report
+
+**Why:** the brief's purpose is "insights to healthcare providers". A chart alone
+leaves the doctor to work out what changed; a short summary says it directly, and a
+printable report is something the patient can actually bring to an appointment.
+
+**API:** `GET /api/patients/{patient_id}/summary` →
+
+| Field | Meaning |
+|---|---|
+| `total_entries` | all logs for the patient |
+| `last_7_days` / `previous_7_days` | `{entries, average_severity}` for (now−7d, now] and (now−14d, now−7d]; average rounded to 1 decimal, `null` if no entries |
+| `trend` | `improving` (this week's average ≥ 1 point lower), `worsening` (≥ 1 point higher), `steady`, or `not_enough_data` (either week empty) |
+| `most_severe` | the highest-severity log (most recent wins a tie), or `null` |
+| `latest` | the most recent log, or `null` |
+| `generated_at` | server time (UTC) |
+
+The calculation is a pure function, `summarize(logs, now)`, in `app/summary.py`, so it
+is tested without a database or a clock.
+
+**UI:** a "Summary" card above the chart with four figures (entries this week, average
+severity and trend in words and an arrow — never colour alone, most severe entry,
+latest entry), and a "Print for my doctor" button. Print styles hide the input
+forms and show a one-page report: patient ID, date, summary, chart and full history.

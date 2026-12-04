@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
@@ -58,3 +58,25 @@ class SymptomRead(BaseModel):
     description: str
     severity: int
     timestamp: datetime
+
+
+class WindowStats(BaseModel):
+    """Entries and average severity for one 7-day window."""
+
+    entries: int
+    average_severity: float | None  # None when the window has no entries
+
+
+Trend = Literal["improving", "worsening", "steady", "not_enough_data"]
+
+
+class PatientSummary(BaseModel):
+    """A short overview of a patient's recent symptoms, written for their doctor."""
+
+    total_entries: int
+    last_7_days: WindowStats
+    previous_7_days: WindowStats
+    trend: Trend
+    most_severe: SymptomRead | None
+    latest: SymptomRead | None
+    generated_at: datetime
