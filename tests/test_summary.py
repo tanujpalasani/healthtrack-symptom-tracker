@@ -57,6 +57,31 @@ def test_steady_when_change_is_under_one_point() -> None:
     assert summary.trend == "steady"
 
 
+def test_change_of_exactly_one_point_counts_even_with_decimal_averages() -> None:
+    # 2.3 -> 1.3 is exactly one point lower, but in floating point
+    # 1.3 - 2.3 == -0.9999999999999998, which must not be read as "steady".
+    logs = [log(1, 10, 2), log(2, 9, 2), log(3, 8, 3), log(4, 3, 1), log(5, 2, 1), log(6, 1, 2)]
+
+    summary = summarize(logs, NOW)
+
+    assert summary.previous_7_days.average_severity == 2.3
+    assert summary.last_7_days.average_severity == 1.3
+    assert summary.trend == "improving"
+
+
+def test_not_enough_data_when_this_week_is_empty() -> None:
+    summary = summarize([log(1, 10, 6)], NOW)
+
+    assert summary.last_7_days.entries == 0
+    assert summary.trend == "not_enough_data"
+
+
+def test_entry_logged_right_now_counts_as_this_week() -> None:
+    summary = summarize([log(1, 0, 4)], NOW)
+
+    assert summary.last_7_days.entries == 1
+
+
 def test_not_enough_data_when_previous_week_is_empty() -> None:
     summary = summarize([log(1, 2, 8), log(2, 1, 2)], NOW)
 

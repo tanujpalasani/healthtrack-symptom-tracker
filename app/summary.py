@@ -32,8 +32,8 @@ def summarize(logs: Sequence[SymptomLog], now: datetime) -> PatientSummary:
         last_7_days=this_week_stats,
         previous_7_days=previous_week_stats,
         trend=_trend(this_week_stats, previous_week_stats),
-        most_severe=SymptomRead.model_validate(most_severe) if most_severe else None,
-        latest=SymptomRead.model_validate(latest) if latest else None,
+        most_severe=SymptomRead.model_validate(most_severe) if most_severe is not None else None,
+        latest=SymptomRead.model_validate(latest) if latest is not None else None,
         severity_breakdown=_severity_breakdown(last_week),
         generated_at=now,
     )
@@ -63,7 +63,9 @@ def _severity_breakdown(logs: list[SymptomLog]) -> dict[str, int]:
 def _trend(this_week: WindowStats, previous_week: WindowStats) -> Trend:
     if this_week.average_severity is None or previous_week.average_severity is None:
         return "not_enough_data"
-    change = this_week.average_severity - previous_week.average_severity
+    # Round the difference too: 1.3 - 2.3 is -0.9999999999999998 in floating point,
+    # and a change of exactly one point must count.
+    change = round(this_week.average_severity - previous_week.average_severity, 1)
     if change <= -TREND_THRESHOLD:
         return "improving"  # lower severity is better
     if change >= TREND_THRESHOLD:
