@@ -157,4 +157,5 @@ is tested without a database or a clock.
 **UI:** a "Summary" card above the chart with four figures (entries this week, average
 severity and trend in words and an arrow — never colour alone, most severe entry,
 latest entry), and a "Print for my doctor" button. Print styles hide the input
-forms and show a one-page report: patient ID, date, summary, chart and full history.
+forms and show a printable report: patient ID, date, summary, chart and full history
+(the summary and chart stay on the first page; a long history continues onto more pages).

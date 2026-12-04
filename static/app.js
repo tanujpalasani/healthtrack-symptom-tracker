@@ -288,13 +288,20 @@ async function loadLogs() {
   }
 
   try {
-    const [logs, summary] = await Promise.all([
+    // allSettled: if only the summary fails, the history and chart still show.
+    const [logsResult, summaryResult] = await Promise.allSettled([
       apiRequest(`${patientPath(patientId)}?order=desc`),
       apiRequest(summaryPath(patientId)),
     ]);
     if (patientId !== currentPatientId) return; // the user switched patient meanwhile
-    renderLogs(logs);
-    renderSummary(summary);
+    if (logsResult.status === "rejected") throw logsResult.reason;
+
+    renderLogs(logsResult.value);
+    if (summaryResult.status === "fulfilled") {
+      renderSummary(summaryResult.value);
+    } else {
+      showSummaryMessage("Couldn't load the summary right now. Reload the page to try again.");
+    }
   } catch (error) {
     if (patientId !== currentPatientId) return;
     el.historyTable.hidden = true;
@@ -405,6 +412,10 @@ function severityBadge(severity) {
 }
 
 function updatePrintHeader() {
+  if (currentPatientId === null) {
+    el.printHeader.textContent = "";
+    return;
+  }
   el.printHeader.textContent =
     `HealthTrack symptom report · Patient ID: ${currentPatientId} · ` +
     `Printed ${dateFormatter.format(new Date())}`;
@@ -666,12 +677,8 @@ function init() {
   el.form.addEventListener("submit", handleSymptomSubmit);
   el.retryButton.addEventListener("click", loadLogs);
   el.printButton.addEventListener("click", () => window.print());
-  // Fit the report header and chart to the printed page, then back to the screen.
-  window.addEventListener("beforeprint", () => {
-    updatePrintHeader();
-    trendChart?.resize();
-  });
-  window.addEventListener("afterprint", () => trendChart?.resize());
+  // Stamp the printed report with the patient ID and the date it was printed.
+  window.addEventListener("beforeprint", updatePrintHeader);
 
   el.description.addEventListener("input", () => {
     updateCounter();

@@ -19,7 +19,7 @@ data instead of memory. A **doctor summary** compares this week with last week, 
 | Front end to log symptoms and view them in a table | [`static/`](static/) |
 | Front-end error handling (network failures, invalid input) with clear feedback | [`static/app.js`](static/app.js) |
 | Line chart of severity over time | [`static/app.js`](static/app.js) (Chart.js) |
-| **Extra:** doctor summary (this week vs last week, trend, most severe, latest) and a one-page printable report | `GET /api/patients/{patient_id}/summary` — [`app/summary.py`](app/summary.py); print styles in [`static/styles.css`](static/styles.css) |
+| **Extra:** doctor summary (this week vs last week, trend, most severe, latest) and a printable report | `GET /api/patients/{patient_id}/summary` — [`app/summary.py`](app/summary.py); print styles in [`static/styles.css`](static/styles.css) |
 
 ## Quick start
 
@@ -162,7 +162,7 @@ changed and tested on their own.
   as a change if the average moves by at least 1 point on the 1–10 scale, and it says
   "not enough data" rather than guess when a week is empty. The calculation is a pure
   function (`summarize(logs, now)`), so every rule is tested without a database or a
-  real clock. "Print for my doctor" uses print styles to turn the page into a one-page
+  real clock. "Print for my doctor" uses print styles to turn the page into a clean
   report (summary, chart and full history) that can also be saved as a PDF.
 - **Honest chart.** The x-axis is real time, so a gap of days looks like a gap. The
   y-axis is fixed at 1–10 so small changes don't look dramatic, and the curve never

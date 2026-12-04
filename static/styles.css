@@ -609,6 +609,11 @@ td.description {
   .card {
     box-shadow: none;
     margin-bottom: 12px !important;
+  }
+
+  /* Keep the summary and chart whole; the history may flow onto more pages. */
+  #summary-card,
+  #trend-card {
     break-inside: avoid;
   }
 
