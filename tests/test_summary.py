@@ -120,3 +120,11 @@ def test_summary_for_unknown_patient_is_empty(client: TestClient) -> None:
 
 def test_summary_rejects_invalid_patient_id(client: TestClient) -> None:
     assert client.get("/api/patients/bad id/summary").status_code == 422
+
+
+def test_severity_breakdown_counts_this_week_only() -> None:
+    logs = [log(1, 10, 9), log(2, 3, 2), log(3, 2, 5), log(4, 1, 8), log(5, 1, 6)]
+
+    summary = summarize(logs, NOW)
+
+    assert summary.severity_breakdown == {"mild": 1, "moderate": 2, "severe": 1}

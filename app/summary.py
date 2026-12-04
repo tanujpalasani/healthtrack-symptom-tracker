@@ -34,6 +34,7 @@ def summarize(logs: Sequence[SymptomLog], now: datetime) -> PatientSummary:
         trend=_trend(this_week_stats, previous_week_stats),
         most_severe=SymptomRead.model_validate(most_severe) if most_severe else None,
         latest=SymptomRead.model_validate(latest) if latest else None,
+        severity_breakdown=_severity_breakdown(last_week),
         generated_at=now,
     )
 
@@ -43,6 +44,20 @@ def _window_stats(logs: list[SymptomLog]) -> WindowStats:
         return WindowStats(entries=0, average_severity=None)
     average = sum(log.severity for log in logs) / len(logs)
     return WindowStats(entries=len(logs), average_severity=round(average, 1))
+
+
+def _severity_breakdown(logs: list[SymptomLog]) -> dict[str, int]:
+    breakdown = {"mild": 0, "moderate": 0, "severe": 0}
+
+    for log in logs:
+        if log.severity <= 3:
+            breakdown["mild"] += 1
+        elif log.severity <= 6:
+            breakdown["moderate"] += 1
+        else:
+            breakdown["severe"] += 1
+
+    return breakdown
 
 
 def _trend(this_week: WindowStats, previous_week: WindowStats) -> Trend:

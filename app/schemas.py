@@ -79,4 +79,5 @@ class PatientSummary(BaseModel):
     trend: Trend
     most_severe: SymptomRead | None
     latest: SymptomRead | None
+    severity_breakdown: dict[str, int]
     generated_at: datetime
