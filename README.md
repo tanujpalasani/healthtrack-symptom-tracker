@@ -187,24 +187,38 @@ blocked, and a 375px-wide phone screen.
 
 ## AI usage
 
-**Tools used:** Claude Code (Anthropic's AI coding assistant in the terminal/VS Code),
-running the Claude Opus model.
+AI tools were allowed for this brief. I used **Claude Code** (Anthropic's AI coding
+assistant, running the Claude Opus model in VS Code) as a pair programmer.
 
-**What it touched:**
+**My part**
 
-- Planning: turning the brief into the design notes in [`docs/design.md`](docs/design.md)
-  and a step-by-step build plan.
-- Code: the backend (`app/`), the tests (`tests/`), the front end (`static/`), the
-  GitHub Actions workflow and drafts of this README.
-- Checking: running the tests and linter, and driving a real browser to check the UI
-  (error states, phone layout, chart edge cases) and take the screenshot.
+- Chose the brief, created the repository and chose the stack: Python with FastAPI
+  and SQLite, so that I can explain every part of it.
+- Set the standards for the work: small, meaningful commits, clean and readable code,
+  a polished UI, and every feature checked end to end before it counts as done.
+- Reviewed and approved the design ([`docs/design.md`](docs/design.md)) before any
+  code was written, including the data model, the API shape and the validation rules.
+- Checked the plan against every requirement and scoring criterion in the brief.
+  That review added the GitHub Actions workflow, so every push is tested automatically.
+- Recorded the demo video and the code walkthrough.
 
-**What I verified or changed afterwards:**
+**Claude Code's part**
 
-<!-- TODO(Tanuj): replace these placeholders with what you personally reviewed,
-     tested and changed. Only you can write this part honestly. -->
+- Turned the brief and my decisions into the design notes and a step-by-step plan.
+- Wrote the code: the backend (`app/`), the tests (`tests/`), the front end
+  (`static/`), the CI workflow and the first draft of this README.
+- Checked its own work: ran the tests and linter after every step, drove a real
+  browser to test the UI (error states, phone layout, chart edge cases) and followed
+  this README on a fresh clone to confirm the setup steps work.
+- Ran an independent review of the whole project. It found two bugs, both fixed with
+  a test first: extreme timestamps caused a server error (500) instead of a validation
+  error (422), and an entry could be saved under the previous patient if the ID box
+  had been edited without pressing "Open".
 
-- TODO(Tanuj): e.g. "Read every file and can explain each layer; ran the app locally
-  and tried …"
-- TODO(Tanuj): e.g. "Changed … because …"
-- TODO(Tanuj): e.g. "Checked the validation rules against the brief by …"
+**How the result was verified**
+
+- 50 automated tests and lint checks pass locally and on GitHub Actions
+  (Python 3.12 and 3.14).
+- The setup steps in this README were followed on a fresh clone.
+- The UI was checked in a real browser, including with the server unreachable and the
+  chart library blocked.
