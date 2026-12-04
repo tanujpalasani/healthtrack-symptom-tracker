@@ -50,6 +50,7 @@ const el = {
   summaryStats: $("summary-stats"),
   statWeek: $("stat-week"),
   statWeekNote: $("stat-week-note"),
+  statWeekBreakdown: $("stat-week-breakdown"),
   statAverage: $("stat-average"),
   statTrend: $("stat-trend"),
   statWorst: $("stat-worst"),
@@ -367,6 +368,9 @@ function renderSummary(summary) {
 
   el.statWeek.textContent = String(thisWeek.entries);
   el.statWeekNote.textContent = `Week before: ${previousWeek.entries}`;
+  const { mild, moderate, severe } = summary.severity_breakdown;
+  el.statWeekBreakdown.textContent =
+    thisWeek.entries === 0 ? "" : `${mild} mild · ${moderate} moderate · ${severe} severe`;
 
   el.statAverage.textContent =
     thisWeek.average_severity === null ? "—" : `${thisWeek.average_severity.toFixed(1)} / 10`;
